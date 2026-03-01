@@ -1,0 +1,130 @@
+{
+  "nbformat": 4,
+  "nbformat_minor": 0,
+  "metadata": {
+    "colab": {
+      "provenance": []
+    },
+    "kernelspec": {
+      "name": "python3",
+      "display_name": "Python 3"
+    },
+    "language_info": {
+      "name": "python"
+    }
+  },
+  "cells": [
+    {
+      "cell_type": "code",
+      "execution_count": 2,
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "TXS8Js20IL02",
+        "outputId": "ca0cba4f-591d-49b7-b363-7a959580a1ec"
+      },
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Requirement already satisfied: pandas in /usr/local/lib/python3.12/dist-packages (2.2.2)\n",
+            "Requirement already satisfied: scikit-learn in /usr/local/lib/python3.12/dist-packages (1.6.1)\n",
+            "Requirement already satisfied: numpy>=1.26.0 in /usr/local/lib/python3.12/dist-packages (from pandas) (2.0.2)\n",
+            "Requirement already satisfied: python-dateutil>=2.8.2 in /usr/local/lib/python3.12/dist-packages (from pandas) (2.9.0.post0)\n",
+            "Requirement already satisfied: pytz>=2020.1 in /usr/local/lib/python3.12/dist-packages (from pandas) (2025.2)\n",
+            "Requirement already satisfied: tzdata>=2022.7 in /usr/local/lib/python3.12/dist-packages (from pandas) (2025.3)\n",
+            "Requirement already satisfied: scipy>=1.6.0 in /usr/local/lib/python3.12/dist-packages (from scikit-learn) (1.16.3)\n",
+            "Requirement already satisfied: joblib>=1.2.0 in /usr/local/lib/python3.12/dist-packages (from scikit-learn) (1.5.3)\n",
+            "Requirement already satisfied: threadpoolctl>=3.1.0 in /usr/local/lib/python3.12/dist-packages (from scikit-learn) (3.6.0)\n",
+            "Requirement already satisfied: six>=1.5 in /usr/local/lib/python3.12/dist-packages (from python-dateutil>=2.8.2->pandas) (1.17.0)\n",
+            "--2026-02-26 08:48:16--  http://files.grouplens.org/datasets/movielens/ml-latest-small.zip\n",
+            "Resolving files.grouplens.org (files.grouplens.org)... 128.101.96.204\n",
+            "Connecting to files.grouplens.org (files.grouplens.org)|128.101.96.204|:80... connected.\n",
+            "HTTP request sent, awaiting response... 301 Moved Permanently\n",
+            "Location: https://files.grouplens.org/datasets/movielens/ml-latest-small.zip [following]\n",
+            "--2026-02-26 08:48:16--  https://files.grouplens.org/datasets/movielens/ml-latest-small.zip\n",
+            "Connecting to files.grouplens.org (files.grouplens.org)|128.101.96.204|:443... connected.\n",
+            "HTTP request sent, awaiting response... 200 OK\n",
+            "Length: 978202 (955K) [application/zip]\n",
+            "Saving to: ‘ml-latest-small.zip’\n",
+            "\n",
+            "ml-latest-small.zip 100%[===================>] 955.28K  3.38MB/s    in 0.3s    \n",
+            "\n",
+            "2026-02-26 08:48:16 (3.38 MB/s) - ‘ml-latest-small.zip’ saved [978202/978202]\n",
+            "\n",
+            "Archive:  ml-latest-small.zip\n",
+            "  inflating: ml-latest-small/links.csv  \n",
+            "  inflating: ml-latest-small/tags.csv  \n",
+            "  inflating: ml-latest-small/ratings.csv  \n",
+            "  inflating: ml-latest-small/README.txt  \n",
+            "  inflating: ml-latest-small/movies.csv  \n",
+            "Enter a movie you like: Intersteller \n",
+            "\n",
+            "Top 5 movies similar to 'Intersteller ':\n",
+            "- Movie not found in dataset\n"
+          ]
+        }
+      ],
+      "source": [
+        "# Install required libraries (run once)\n",
+        "!pip install pandas scikit-learn\n",
+        "\n",
+        "# -------------------------\n",
+        "# Imports\n",
+        "import pandas as pd\n",
+        "from sklearn.metrics.pairwise import cosine_similarity\n",
+        "from sklearn.feature_extraction.text import CountVectorizer\n",
+        "\n",
+        "# -------------------------\n",
+        "# Download dataset automatically\n",
+        "!wget -O ml-latest-small.zip http://files.grouplens.org/datasets/movielens/ml-latest-small.zip\n",
+        "!unzip -o ml-latest-small.zip\n",
+        "\n",
+        "# -------------------------\n",
+        "# Load movies.csv\n",
+        "movies = pd.read_csv(\"ml-latest-small/movies.csv\")\n",
+        "\n",
+        "# Preprocessing: combine genres into string\n",
+        "movies['genres'] = movies['genres'].fillna('')\n",
+        "movies['genre_str'] = movies['genres'].str.replace('|', ' ')\n",
+        "\n",
+        "# Lowercase titles for easy search\n",
+        "movies['title_lower'] = movies['title'].str.lower()\n",
+        "\n",
+        "# -------------------------\n",
+        "# CountVectorizer + similarity matrix\n",
+        "count = CountVectorizer()\n",
+        "count_matrix = count.fit_transform(movies['genre_str'])\n",
+        "cosine_sim = cosine_similarity(count_matrix, count_matrix)\n",
+        "\n",
+        "# -------------------------\n",
+        "# Recommendation function\n",
+        "def recommend(movie_input):\n",
+        "    movie_input = movie_input.lower()  # convert input to lowercase\n",
+        "\n",
+        "    # Find movies containing the input text\n",
+        "    matches = movies[movies['title_lower'].str.contains(movie_input)]\n",
+        "    if matches.empty:\n",
+        "        return [\"Movie not found in dataset\"]\n",
+        "\n",
+        "    # Take the first matching movie\n",
+        "    idx = matches.index[0]\n",
+        "    sim_scores = list(enumerate(cosine_sim[idx]))\n",
+        "    sim_scores = sorted(sim_scores, key=lambda x: x[1], reverse=True)[1:6]  # top 5\n",
+        "    movie_indices_list = [i[0] for i in sim_scores]\n",
+        "    return movies['title'].iloc[movie_indices_list].tolist()\n",
+        "\n",
+        "# -------------------------\n",
+        "# Input & output\n",
+        "movie_input = input(\"Enter a movie you like: \")\n",
+        "recommendations = recommend(movie_input)\n",
+        "\n",
+        "print(f\"\\nTop 5 movies similar to '{movie_input}':\")\n",
+        "for rec in recommendations:\n",
+        "    print(\"-\", rec)"
+      ]
+    }
+  ]
+}
